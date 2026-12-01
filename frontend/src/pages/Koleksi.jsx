@@ -19,6 +19,7 @@ import SafeImage from '../components/SafeImage';
 
 function ProductCard({ prod }) {
   const isHeels = prod.itemType === 'heels';
+  const isContainFrame = isHeels || prod.itemType === 'kamisol';
   const [pricelistStatus, setPricelistStatus] = useState(prod.pricelistImage ? 'checking' : 'no');
 
   useEffect(() => {
@@ -46,9 +47,10 @@ function ProductCard({ prod }) {
 
   return (
     <div className="bg-white rounded-[1.75rem] p-2.5 sm:p-3 shadow-sm border border-[#F2DFE3] hover:border-[#DCA3AF] hover:shadow-xl hover:shadow-[#C87584]/10 hover:-translate-y-1 transition-all duration-300 flex flex-col group">
+      {/* Frame Adaptif: Heels & Kamisol pakai object-contain agar foto vertikal/horizontal tidak terpotong */}
       <div
         className={`relative overflow-hidden aspect-[3/4] rounded-[1.25rem] ${
-          isHeels
+          isContainFrame
             ? 'bg-gradient-to-b from-[#FDF7F8] to-[#F8ECEE] flex items-center justify-center p-2.5'
             : 'bg-[#FDF4F6]'
         }`}
@@ -57,7 +59,7 @@ function ProductCard({ prod }) {
           src={prod.image}
           alt={prod.name || prod.code}
           className={`w-full h-full transition-transform duration-700 group-hover:scale-105 ${
-            isHeels ? 'object-contain rounded-xl' : 'object-cover'
+            isContainFrame ? 'object-contain rounded-xl' : 'object-cover'
           }`}
         />
         <div className="absolute top-2.5 left-2.5 bg-white/92 backdrop-blur text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full text-[#B56576] flex items-center gap-1 shadow-sm">
@@ -85,6 +87,7 @@ function ProductCard({ prod }) {
             </>
           )}
 
+          {/* Jika ada pricelist.webp -> tampilkan "Detail & harga ada di foto", jika tidak -> tampilkan harga */}
           <div className="mt-2 min-h-[28px] flex items-center">
             {pricelistStatus === 'yes' ? (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9A5867] bg-[#FDF2F4] border border-[#F3DCE1] px-2.5 py-1 rounded-full">
@@ -153,13 +156,14 @@ export default function Koleksi() {
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
       const match =
-        prod.name.toLowerCase().includes(q) ||
+        (prod.name || '').toLowerCase().includes(q) ||
         prod.code.toLowerCase().includes(q) ||
         prod.category.toLowerCase().includes(q);
       if (!match) return false;
     }
 
-    if (selectedDate) {
+    // Ketersediaan Kamisol dicek per warna & size di halaman detail
+    if (selectedDate && prod.itemType !== 'kamisol') {
       if (!isProductAvailableFor3Days(prod.code, selectedDate, bookedData)) {
         return false;
       }
@@ -210,7 +214,7 @@ export default function Koleksi() {
               {[
                 { key: 'all', label: 'Semua Koleksi' },
                 { key: 'kebaya', label: 'Kebaya' },
-                { key: 'addon', label: 'Add-On (Skirt & Heels)' }
+                { key: 'addon', label: 'Add-On (Skirt, Heels & Kamisol)' }
               ].map((t) => (
                 <button
                   key={t.key}

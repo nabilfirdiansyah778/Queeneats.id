@@ -14,10 +14,14 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  MoveHorizontal
+  MoveHorizontal,
+  Shirt
 } from 'lucide-react';
 import {
   productData,
+  kamisolColors,
+  kamisolSizes,
+  getKamisolCode,
   WEB_APP_URL,
   BUSINESS_INFO,
   isProductAvailableFor3Days,
@@ -39,17 +43,26 @@ export default function DetailProduk() {
   const [slideIndex, setSlideIndex] = useState(0);
   const touchStartX = useRef(null);
 
-  // Add-On
+  // State khusus halaman produk Kamisol (KM-001)
+  const [directKamisolColor, setDirectKamisolColor] = useState(kamisolColors[0]);
+  const [directKamisolSize, setDirectKamisolSize] = useState(kamisolSizes[0]);
+
+  // State Add-On untuk Kebaya
   const [selectedSkirt, setSelectedSkirt] = useState(null);
   const [selectedHeels, setSelectedHeels] = useState(null);
+  const [selectedKamisolColor, setSelectedKamisolColor] = useState('');
+  const [selectedKamisolSize, setSelectedKamisolSize] = useState('');
 
-  // Deteksi apakah pricelist.webp benar-benar ada di folder (tanpa error/flicker)
   useEffect(() => {
     setSlideIndex(0);
     setHasPricelist(false);
     setSelectedDate(null);
     setSelectedSkirt(null);
     setSelectedHeels(null);
+    setSelectedKamisolColor('');
+    setSelectedKamisolSize('');
+    setDirectKamisolColor(kamisolColors[0]);
+    setDirectKamisolSize(kamisolSizes[0]);
     setNotif({ type: '', message: '' });
 
     if (!product?.pricelistImage) return;
@@ -85,6 +98,11 @@ export default function DetailProduk() {
   }
 
   const isHeels = product.itemType === 'heels';
+  const isKamisol = product.itemType === 'kamisol';
+  const activeCheckCode = isKamisol
+    ? getKamisolCode(directKamisolColor, directKamisolSize)
+    : code;
+
   const slides = hasPricelist
     ? [
         { src: product.image, label: 'Foto Produk', isPricelist: false },
@@ -95,7 +113,6 @@ export default function DetailProduk() {
   const nextSlide = () => setSlideIndex((prev) => (prev + 1) % slides.length);
   const prevSlide = () => setSlideIndex((prev) => (prev - 1 + slides.length) % slides.length);
 
-  // Gesture Swipe untuk Mobile
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
   };
@@ -107,22 +124,26 @@ export default function DetailProduk() {
     touchStartX.current = null;
   };
 
-  const fullyBookedDates = getFullyBookedDates(code, apiData);
+  const fullyBookedDates = getFullyBookedDates(activeCheckCode, apiData);
   const remainingStock = selectedDate
-    ? getRemainingStockFor3Days(code, selectedDate, apiData)
+    ? getRemainingStockFor3Days(activeCheckCode, selectedDate, apiData)
     : product.stock;
 
   const handleDateSelect = (date) => {
-    if (!isProductAvailableFor3Days(code, date, apiData)) {
+    if (!isProductAvailableFor3Days(activeCheckCode, date, apiData)) {
       setNotif({ type: 'error', message: 'Rentang sewa 3 hari tidak tersedia di tanggal ini. Silakan pilih tanggal lain.' });
       setSelectedDate(null);
       setSelectedSkirt(null);
       setSelectedHeels(null);
+      setSelectedKamisolColor('');
+      setSelectedKamisolSize('');
     } else {
       setNotif({ type: 'success', message: '' });
       setSelectedDate(date);
       setSelectedSkirt(null);
       setSelectedHeels(null);
+      setSelectedKamisolColor('');
+      setSelectedKamisolSize('');
     }
   };
 
@@ -137,19 +158,34 @@ export default function DetailProduk() {
     ? allHeels.filter((item) => isProductAvailableFor3Days(item.code, selectedDate, apiData))
     : [];
 
- const handlePesan = () => {
+  const addonKamisolCode =
+    selectedKamisolColor && selectedKamisolSize
+      ? getKamisolCode(selectedKamisolColor, selectedKamisolSize)
+      : '';
+  const isAddonKamisolAvailable =
+    addonKamisolCode && selectedDate
+      ? isProductAvailableFor3Days(addonKamisolCode, selectedDate, apiData)
+      : true;
+
+  const handlePesan = () => {
     if (!selectedDate) {
       return setNotif({ type: 'error', message: 'Silakan pilih tanggal mulai sewa terlebih dahulu.' });
     }
+    if (addonKamisolCode && !isAddonKamisolAvailable) {
+      return setNotif({ type: 'error', message: 'Varian Kamisol yang dipilih sedang penuh di tanggal tersebut.' });
+    }
+
     const startStr = format(selectedDate, 'dd MMM yyyy');
     const endStr = format(addDays(selectedDate, 2), 'dd MMM yyyy');
 
     const lines = [
       `Halo admin ${BUSINESS_INFO.name}! Saya ingin booking:`,
-      `- Kode: ${code}`,
+      `- Kode: ${activeCheckCode}`,
       isHeels
         ? `- Produk: Heels (${code})`
-        : `- Produk: ${product.name} (${product.category})`
+        : isKamisol
+          ? `- Produk: Kamisol — Warna ${directKamisolColor}, Size ${directKamisolSize}`
+          : `- Produk: ${product.name} (${product.category})`
     ];
 
     if (!hasPricelist && product.price) {
@@ -161,9 +197,11 @@ export default function DetailProduk() {
     if (selectedSkirt) {
       lines.push(`- Add-On Skirt: ${selectedSkirt.name} (${selectedSkirt.code}) - ${selectedSkirt.price}`);
     }
-
     if (selectedHeels) {
       lines.push(`- Add-On Heels: ${selectedHeels.code} - ${selectedHeels.price}`);
+    }
+    if (selectedKamisolColor && selectedKamisolSize) {
+      lines.push(`- Add-On Kamisol: Warna ${selectedKamisolColor}, Size ${selectedKamisolSize} (${addonKamisolCode}) - Rp 15.000`);
     }
 
     lines.push('', 'Apakah masih tersedia?');
@@ -185,22 +223,22 @@ export default function DetailProduk() {
 
         <div className="bg-white rounded-[2.25rem] shadow-xl shadow-[#C87584]/5 border border-[#F2DFE3] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           
-          {/* KOLOM KIRI: SLIDER FOTO (BISA DIGESER JIKA ADA PRICELIST.WEBP) */}
+          {/* KOLOM KIRI: SLIDER FOTO */}
           <div className="lg:col-span-5 bg-[#FDF7F8] border-b lg:border-b-0 lg:border-r border-[#F2DFE3] p-4 sm:p-6 flex flex-col gap-3.5">
             <div
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
               className={`aspect-[3/4] w-full rounded-[1.5rem] overflow-hidden border border-[#F0DADF] relative select-none group ${
-                isHeels || slides[slideIndex]?.isPricelist
+                isHeels || isKamisol || slides[slideIndex]?.isPricelist
                   ? 'bg-gradient-to-b from-[#FFFFFF] to-[#FDF5F7] flex items-center justify-center p-2'
                   : 'bg-[#FDF2F4]'
               }`}
             >
               <SafeImage
                 src={slides[slideIndex]?.src}
-                alt={slides[slideIndex]?.label || product.name}
+                alt={slides[slideIndex]?.label || product.name || product.code}
                 className={`w-full h-full transition-all duration-300 ${
-                  isHeels || slides[slideIndex]?.isPricelist
+                  isHeels || isKamisol || slides[slideIndex]?.isPricelist
                     ? 'object-contain rounded-xl'
                     : 'object-cover'
                 }`}
@@ -293,7 +331,7 @@ export default function DetailProduk() {
                   {product.category}
                 </span>
                 <span className="inline-flex items-center gap-1 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest rounded-full bg-[#FAF4F5] text-[#7A5E65] border border-[#EFE1E4]">
-                  <Tag size={11} /> {code}
+                  <Tag size={11} /> {activeCheckCode}
                 </span>
                 {product.stock > 1 && (
                   <span className="px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -305,10 +343,7 @@ export default function DetailProduk() {
               <h1 className="text-3xl sm:text-4xl font-serif text-[#4A3339] mb-3 leading-tight">
                 {isHeels ? code : product.name}
               </h1>
-              {/* Harga:
-                  - Jika ada pricelist.webp -> arahkan ke foto ke-2
-                  - Jika Heels (price kosong) -> info harga tertera di foto
-                  - Selain itu -> tampilkan harga */}
+
               {hasPricelist ? (
                 <button
                   type="button"
@@ -333,10 +368,63 @@ export default function DetailProduk() {
                   {product.price}{' '}
                   <span className="text-xs font-normal text-[#9A7C84] uppercase tracking-wider">/ 3 Hari Sewa</span>
                 </p>
-              ) : (
-                <p className="text-xs text-[#8A6D74] italic mb-6">
-                  Harga sewa tertera pada foto produk • Masa sewa 3 hari
-                </p>
+              ) : null}
+
+              {/* KHUSUS HALAMAN PRODUK KAMISOL: PILIH WARNA & SIZE */}
+              {isKamisol && (
+                <div className="mb-6 p-4 sm:p-5 bg-[#FFFBF9] border border-[#F2DFE3] rounded-2xl space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-widest text-[#7A5E65] mb-2">
+                      Pilih Warna Kamisol (12 Pilihan)
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {kamisolColors.map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => {
+                            setDirectKamisolColor(color);
+                            setSelectedDate(null);
+                            setNotif({ type: '', message: '' });
+                          }}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                            directKamisolColor === color
+                              ? 'bg-[#C87584] text-white border-[#C87584] shadow-sm'
+                              : 'bg-white text-[#6E535A] border-[#EED6DC] hover:border-[#C87584]'
+                          }`}
+                        >
+                          {color}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-widest text-[#7A5E65] mb-2">
+                      Pilih Size
+                    </label>
+                    <div className="flex gap-2">
+                      {kamisolSizes.map((size) => (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => {
+                            setDirectKamisolSize(size);
+                            setSelectedDate(null);
+                            setNotif({ type: '', message: '' });
+                          }}
+                          className={`w-12 py-2 rounded-xl text-xs font-bold border transition ${
+                            directKamisolSize === size
+                              ? 'bg-[#4A3339] text-white border-[#4A3339]'
+                              : 'bg-white text-[#6E535A] border-[#EED6DC] hover:border-[#C87584]'
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               )}
 
               {/* Info Masa Sewa */}
@@ -349,7 +437,9 @@ export default function DetailProduk() {
 
               {/* Kalender */}
               <div className="mb-6">
-                <h3 className="font-semibold text-[#4A3339] mb-3 text-base">1. Pilih Tanggal Pengambilan (Hari Ke-1)</h3>
+                <h3 className="font-semibold text-[#4A3339] mb-3 text-base">
+                  1. Pilih Tanggal Pengambilan (Hari Ke-1)
+                </h3>
                 <div className="bg-[#FFFBF9] border border-[#F2DFE3] rounded-3xl p-4 flex flex-col items-center">
                   <DatePicker
                     selected={selectedDate}
@@ -400,7 +490,7 @@ export default function DetailProduk() {
                       <h3 className="font-semibold text-[#4A3339] text-base">2. Tambah Add-On Tersedia (Opsional)</h3>
                     </div>
                     <p className="text-xs text-[#7A5E65]">
-                      Menampilkan koleksi Skirt &amp; Heels yang tersedia pada {format(selectedDate, 'dd MMM')} – {format(addDays(selectedDate, 2), 'dd MMM yyyy')}.
+                      Menampilkan koleksi Skirt, Heels &amp; Kamisol yang tersedia pada {format(selectedDate, 'dd MMM')} – {format(addDays(selectedDate, 2), 'dd MMM yyyy')}.
                     </p>
                   </div>
 
@@ -449,65 +539,150 @@ export default function DetailProduk() {
                     )}
                   </div>
 
-                 {/* Add-On Heels */}
-<div>
-  <div className="flex justify-between items-center mb-2.5">
-    <h4 className="text-xs font-bold uppercase tracking-widest text-[#7A5E65]">
-      Heels — All Rp 35.000 ({availableHeels.length} tersedia)
-    </h4>
-    {selectedHeels && (
-      <button onClick={() => setSelectedHeels(null)} className="text-[11px] font-bold text-[#C87584] hover:underline">
-        Batalkan Heels
-      </button>
-    )}
-  </div>
-  {availableHeels.length === 0 ? (
-    <p className="text-xs text-[#A88C93] italic">Semua heels sedang penuh pada tanggal ini.</p>
-  ) : (
-    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1">
-      {availableHeels.map((heels) => {
-        const isSelected = selectedHeels?.code === heels.code;
-        return (
-          <button
-            key={heels.code}
-            type="button"
-            onClick={() => setSelectedHeels(isSelected ? null : heels)}
-            className={`relative rounded-xl overflow-hidden border-2 text-left transition ${
-              isSelected ? 'border-[#C87584] ring-2 ring-[#F2CFD7]' : 'border-[#F2DFE3] hover:border-[#DCA3AF]'
-            }`}
-          >
-            <div className="aspect-square bg-gradient-to-b from-[#FFFFFF] to-[#FDF4F6] p-1.5 flex items-center justify-center">
-              <SafeImage src={heels.image} alt={heels.code} className="w-full h-full object-contain rounded-lg" />
-            </div>
-            <div className="p-1.5 bg-white border-t border-[#F7EAED] text-center">
-              <p className="text-[10px] font-bold text-[#4A3339] truncate">{heels.code}</p>
-            </div>
-            {isSelected && (
-              <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#C87584] text-white flex items-center justify-center shadow">
-                <Check size={12} />
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  )}
-</div>
+                  {/* Add-On Heels */}
+                  <div>
+                    <div className="flex justify-between items-center mb-2.5">
+                      <h4 className="text-xs font-bold uppercase tracking-widest text-[#7A5E65]">
+                        Heels — All Rp 35.000 ({availableHeels.length} tersedia)
+                      </h4>
+                      {selectedHeels && (
+                        <button onClick={() => setSelectedHeels(null)} className="text-[11px] font-bold text-[#C87584] hover:underline">
+                          Batalkan Heels
+                        </button>
+                      )}
+                    </div>
+                    {availableHeels.length === 0 ? (
+                      <p className="text-xs text-[#A88C93] italic">Semua heels sedang penuh pada tanggal ini.</p>
+                    ) : (
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1">
+                        {availableHeels.map((heels) => {
+                          const isSelected = selectedHeels?.code === heels.code;
+                          return (
+                            <button
+                              key={heels.code}
+                              type="button"
+                              onClick={() => setSelectedHeels(isSelected ? null : heels)}
+                              className={`relative rounded-xl overflow-hidden border-2 text-left transition ${
+                                isSelected ? 'border-[#C87584] ring-2 ring-[#F2CFD7]' : 'border-[#F2DFE3] hover:border-[#DCA3AF]'
+                              }`}
+                            >
+                              <div className="aspect-square bg-gradient-to-b from-[#FFFFFF] to-[#FDF4F6] p-1.5 flex items-center justify-center">
+                                <SafeImage src={heels.image} alt={heels.code} className="w-full h-full object-contain rounded-lg" />
+                              </div>
+                              <div className="p-1.5 bg-white border-t border-[#F7EAED] text-center">
+                                <p className="text-[10px] font-bold text-[#4A3339] truncate">{heels.code}</p>
+                              </div>
+                              {isSelected && (
+                                <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#C87584] text-white flex items-center justify-center shadow">
+                                  <Check size={12} />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Add-On Kamisol (12 Warna, Size S-XL, Rp 15.000) */}
+                  <div className="p-4 rounded-2xl bg-[#FFFBF9] border border-[#F2DFE3] space-y-3.5">
+                    <div className="flex justify-between items-center">
+                      <h4 className="text-xs font-bold uppercase tracking-widest text-[#7A5E65] flex items-center gap-1.5">
+                        <Shirt size={14} className="text-[#C87584]" /> Kamisol — Rp 15.000
+                      </h4>
+                      {(selectedKamisolColor || selectedKamisolSize) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedKamisolColor('');
+                            setSelectedKamisolSize('');
+                          }}
+                          className="text-[11px] font-bold text-[#C87584] hover:underline"
+                        >
+                          Batalkan Kamisol
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+                      <div className="w-full sm:w-36 aspect-square rounded-xl overflow-hidden border border-[#F0DADF] bg-white p-1.5 flex items-center justify-center shrink-0">
+                        <SafeImage src="/kamisol.webp" alt="Pilihan 12 Warna Kamisol" className="w-full h-full object-contain rounded-lg" />
+                      </div>
+
+                      <div className="flex-1 w-full space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#8A6D74] mb-1">Warna</label>
+                            <select
+                              value={selectedKamisolColor}
+                              onChange={(e) => {
+                                setSelectedKamisolColor(e.target.value);
+                                if (e.target.value && !selectedKamisolSize) setSelectedKamisolSize('M');
+                              }}
+                              className="w-full p-2.5 border border-[#F0DADF] rounded-xl bg-white text-xs sm:text-sm font-medium text-[#4A3339] outline-none focus:border-[#C87584]"
+                            >
+                              <option value="">-- Pilih Warna --</option>
+                              {kamisolColors.map((c) => {
+                                const checkCode = selectedKamisolSize ? getKamisolCode(c, selectedKamisolSize) : '';
+                                const avail = checkCode ? isProductAvailableFor3Days(checkCode, selectedDate, apiData) : true;
+                                return (
+                                  <option key={c} value={c} disabled={!avail}>
+                                    {c}{!avail ? ' [PENUH]' : ''}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#8A6D74] mb-1">Size</label>
+                            <select
+                              value={selectedKamisolSize}
+                              onChange={(e) => setSelectedKamisolSize(e.target.value)}
+                              disabled={!selectedKamisolColor}
+                              className="w-full p-2.5 border border-[#F0DADF] rounded-xl bg-white text-xs sm:text-sm font-medium text-[#4A3339] outline-none focus:border-[#C87584] disabled:opacity-50"
+                            >
+                              <option value="">-- Pilih Size --</option>
+                              {kamisolSizes.map((s) => {
+                                const checkCode = selectedKamisolColor ? getKamisolCode(selectedKamisolColor, s) : '';
+                                const avail = checkCode ? isProductAvailableFor3Days(checkCode, selectedDate, apiData) : true;
+                                return (
+                                  <option key={s} value={s} disabled={!avail}>
+                                    Size {s}{!avail ? ' [PENUH]' : ''}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+                        </div>
+
+                        {addonKamisolCode && !isAddonKamisolAvailable && (
+                          <p className="text-[11px] font-bold text-[#B84A5E]">
+                            Varian warna &amp; size ini sedang penuh di tanggal tersebut. Silakan pilih warna/size lain.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
                 </div>
               )}
             </div>
 
             {/* RINGKASAN & TOMBOL WA */}
             <div className="mt-8 pt-5 border-t border-[#F2DFE3]">
-              {(selectedSkirt || selectedHeels) && (
+              {(selectedSkirt || selectedHeels || (selectedKamisolColor && selectedKamisolSize)) && (
                 <div className="mb-4 p-3.5 bg-[#FDF2F4] border border-[#F0D5DC] rounded-2xl text-xs text-[#5C4148] space-y-1">
                   <p className="font-bold text-[#4A3339]">Ringkasan Add-On Dipilih:</p>
                   {selectedSkirt && (
                     <p>• Skirt: <strong>{selectedSkirt.name}</strong> ({selectedSkirt.price})</p>
                   )}
                   {selectedHeels && (
-  <p>• Heels: <strong>{selectedHeels.code}</strong> ({selectedHeels.price})</p>
-)}
+                    <p>• Heels: <strong>{selectedHeels.code}</strong> ({selectedHeels.price})</p>
+                  )}
+                  {selectedKamisolColor && selectedKamisolSize && (
+                    <p>• Kamisol: <strong>{selectedKamisolColor} (Size {selectedKamisolSize})</strong> (Rp 15.000)</p>
+                  )}
                 </div>
               )}
 

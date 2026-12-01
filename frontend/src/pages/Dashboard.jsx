@@ -16,11 +16,16 @@ import {
   Layers,
   Footprints,
   ClipboardList,
-  PlusCircle
+  PlusCircle,
+  Shirt
 } from 'lucide-react';
 import {
   productData,
   kebayaCategories,
+  kamisolColors,
+  kamisolSizes,
+  getKamisolCode,
+  formatKamisolLabel,
   WEB_APP_URL,
   BUSINESS_INFO,
   getRemainingStockFor3Days
@@ -34,14 +39,14 @@ export default function Dashboard() {
   const [apiData, setApiData] = useState({});
   const [isLoading, setIsLoading] = useState(false);
 
-  // 2 Halaman Admin: 'input' | 'bookings'
   const [activePage, setActivePage] = useState('input');
 
-  // Form Input Terpadu (Kebaya + Add-On Skirt + Add-On Heels)
   const [form, setForm] = useState({
     kebayaCode: '',
     skirtCode: '',
     heelsCode: '',
+    kamisolColor: '',
+    kamisolSize: '',
     name: '',
     phone: '',
     address: '',
@@ -51,9 +56,8 @@ export default function Dashboard() {
   const [searchKebaya, setSearchKebaya] = useState('');
   const [filterKebayaCat, setFilterKebayaCat] = useState('Semua');
 
-  // Filter Halaman Data Booking
   const [searchClient, setSearchClient] = useState('');
-  const [filterBookingType, setFilterBookingType] = useState('semua'); // semua | kebaya | skirt | heels
+  const [filterBookingType, setFilterBookingType] = useState('semua');
   const [viewHistory, setViewHistory] = useState(false);
 
   useEffect(() => {
@@ -103,7 +107,6 @@ export default function Dashboard() {
     );
   }
 
-  // Daftar produk per jenis
   const allProducts = Object.values(productData);
   const filteredKebaya = allProducts.filter((p) => {
     if (p.itemType !== 'kebaya') return false;
@@ -118,10 +121,13 @@ export default function Dashboard() {
   const allSkirts = allProducts.filter((p) => p.itemType === 'skirt');
   const allHeels = allProducts.filter((p) => p.itemType === 'heels');
 
-  // Cek sisa stok untuk masing-masing item yang dipilih pada tanggal terpilih
   const kebayaObj = form.kebayaCode ? productData[form.kebayaCode] : null;
   const skirtObj = form.skirtCode ? productData[form.skirtCode] : null;
   const heelsObj = form.heelsCode ? productData[form.heelsCode] : null;
+  const kamisolCode =
+    form.kamisolColor && form.kamisolSize
+      ? getKamisolCode(form.kamisolColor, form.kamisolSize)
+      : '';
 
   const kebayaRemaining =
     form.kebayaCode && form.eventDate
@@ -138,15 +144,24 @@ export default function Dashboard() {
       ? getRemainingStockFor3Days(form.heelsCode, form.eventDate, apiData)
       : 1;
 
+  const kamisolRemaining =
+    kamisolCode && form.eventDate
+      ? getRemainingStockFor3Days(kamisolCode, form.eventDate, apiData)
+      : 1;
+
   const hasConflict =
     form.eventDate &&
     ((form.kebayaCode && kebayaRemaining <= 0) ||
       (form.skirtCode && skirtRemaining <= 0) ||
-      (form.heelsCode && heelsRemaining <= 0));
+      (form.heelsCode && heelsRemaining <= 0) ||
+      (kamisolCode && kamisolRemaining <= 0));
 
   const handleSimpan = () => {
-    if (!form.kebayaCode && !form.skirtCode && !form.heelsCode) {
-      return alert("Pilih minimal 1 item (Kebaya, Skirt, atau Heels)!");
+    if (!form.kebayaCode && !form.skirtCode && !form.heelsCode && !kamisolCode) {
+      return alert("Pilih minimal 1 item (Kebaya, Skirt, Heels, atau Kamisol)!");
+    }
+    if (form.kamisolColor && !form.kamisolSize) {
+      return alert("Pilih Size untuk Kamisol terlebih dahulu!");
     }
     if (!form.eventDate || !form.name.trim()) {
       return alert("Lengkapi Nama Klien dan Tanggal Mulai Sewa!");
@@ -161,8 +176,10 @@ export default function Dashboard() {
     if (form.heelsCode && heelsRemaining <= 0) {
       return alert(`Heels (${heelsObj?.code}) sudah dibooking di tanggal tersebut!`);
     }
+    if (kamisolCode && kamisolRemaining <= 0) {
+      return alert(`Kamisol (${form.kamisolColor} Size ${form.kamisolSize}) sudah dibooking di tanggal tersebut!`);
+    }
 
-    // Pure 3 Hari (H-1, Hari H, H+1)
     const datesToBlock = [
       format(form.eventDate, 'yyyy-MM-dd'),
       format(addDays(form.eventDate, 1), 'yyyy-MM-dd'),
@@ -173,6 +190,7 @@ export default function Dashboard() {
     if (form.kebayaCode) items.push({ itemType: 'kebaya', code: form.kebayaCode });
     if (form.skirtCode) items.push({ itemType: 'skirt', code: form.skirtCode });
     if (form.heelsCode) items.push({ itemType: 'heels', code: form.heelsCode });
+    if (kamisolCode) items.push({ itemType: 'kamisol', code: kamisolCode });
 
     const payload = {
       dates: datesToBlock,
@@ -187,7 +205,8 @@ export default function Dashboard() {
         blocks: `${format(form.eventDate, 'dd/MM')} - ${format(addDays(form.eventDate, 2), 'dd/MM')}`,
         kebayaCode: form.kebayaCode || '',
         skirtCode: form.skirtCode || '',
-        heelsCode: form.heelsCode || ''
+        heelsCode: form.heelsCode || '',
+        kamisolCode: kamisolCode || ''
       }
     };
 
@@ -199,6 +218,8 @@ export default function Dashboard() {
           kebayaCode: '',
           skirtCode: '',
           heelsCode: '',
+          kamisolColor: '',
+          kamisolSize: '',
           name: '',
           phone: '',
           address: '',
@@ -213,10 +234,11 @@ export default function Dashboard() {
       });
   };
 
-  // Gabungkan booking yang memiliki ID sama menjadi 1 kartu tunggal
+  // Gabungkan booking dengan ID sama menjadi 1 kartu tunggal
   const bookingMap = new Map();
   Object.keys(apiData).forEach((code) => {
     const prod = productData[code];
+    const isKm = code.startsWith('KM-') || apiData[code]?.itemType === 'kamisol';
     const items = apiData[code]?.details || [];
     items.forEach((item, idx) => {
       const key = item.id ? String(item.id) : `${code}-${item.name}-${item.bookingStart}-${idx}`;
@@ -225,13 +247,15 @@ export default function Dashboard() {
           ...item,
           kebayaCode: item.kebayaCode || (prod?.itemType === 'kebaya' ? code : ''),
           skirtCode: item.skirtCode || (prod?.itemType === 'skirt' ? code : ''),
-          heelsCode: item.heelsCode || (prod?.itemType === 'heels' ? code : '')
+          heelsCode: item.heelsCode || (prod?.itemType === 'heels' ? code : ''),
+          kamisolCode: item.kamisolCode || (isKm ? code : '')
         });
       } else {
         const existing = bookingMap.get(key);
         if (!existing.kebayaCode && prod?.itemType === 'kebaya') existing.kebayaCode = code;
         if (!existing.skirtCode && prod?.itemType === 'skirt') existing.skirtCode = code;
         if (!existing.heelsCode && prod?.itemType === 'heels') existing.heelsCode = code;
+        if (!existing.kamisolCode && isKm) existing.kamisolCode = code;
       }
     });
   });
@@ -242,12 +266,14 @@ export default function Dashboard() {
     if (filterBookingType === 'kebaya' && !b.kebayaCode) return false;
     if (filterBookingType === 'skirt' && !b.skirtCode) return false;
     if (filterBookingType === 'heels' && !b.heelsCode) return false;
+    if (filterBookingType === 'kamisol' && !b.kamisolCode) return false;
 
     if (searchClient) {
       const q = searchClient.toLowerCase();
       const kebayaName = b.kebayaCode ? productData[b.kebayaCode]?.name || '' : '';
       const skirtName = b.skirtCode ? productData[b.skirtCode]?.name || '' : '';
-      const haystack = `${b.name || ''} ${b.kebayaCode || ''} ${kebayaName} ${b.skirtCode || ''} ${skirtName} ${b.heelsCode || ''}`.toLowerCase();
+      const kmLabel = b.kamisolCode ? formatKamisolLabel(b.kamisolCode) : '';
+      const haystack = `${b.name || ''} ${b.kebayaCode || ''} ${kebayaName} ${b.skirtCode || ''} ${skirtName} ${b.heelsCode || ''} ${kmLabel}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;
@@ -298,9 +324,7 @@ export default function Dashboard() {
 
       <div className="bg-white rounded-[2rem] shadow-xl shadow-[#C87584]/5 border border-[#F2DFE3] p-5 sm:p-8 md:p-10">
         
-        {/* =========================================
-            HALAMAN 1: INPUT BOOKING TERPADU
-        ============================================= */}
+        {/* HALAMAN 1: INPUT BOOKING TERPADU */}
         {activePage === 'input' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 md:gap-10">
             
@@ -309,11 +333,10 @@ export default function Dashboard() {
               <div className="border-b border-[#F7EAED] pb-3">
                 <h3 className="text-2xl font-serif text-[#4A3339]">Data Klien &amp; Jadwal</h3>
                 <p className="text-xs text-[#8A6D74] mt-1">
-                  Pilih tanggal terlebih dahulu agar status ketersediaan Kebaya, Skirt &amp; Heels otomatis muncul.
+                  Pilih tanggal terlebih dahulu agar status ketersediaan Kebaya, Skirt, Heels &amp; Kamisol otomatis muncul.
                 </p>
               </div>
 
-              {/* Tanggal Mulai Sewa */}
               <div className="bg-[#FDF6F7] p-5 rounded-2xl border border-[#F2DCE1] space-y-3">
                 <label className="block text-sm font-bold text-[#4A3339]">
                   Tanggal Mulai Sewa (H-1 Pengambilan) *
@@ -341,7 +364,6 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* Data Klien */}
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-[#8A6D74] mb-1.5 uppercase tracking-wider">Nama Klien *</label>
@@ -376,7 +398,7 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* KOLOM KANAN: PILIH KEBAYA + ADD-ON SKIRT + ADD-ON HEELS */}
+            {/* KOLOM KANAN: PILIH ITEM */}
             <div className="lg:col-span-7 space-y-5">
               <div className="border-b border-[#F7EAED] pb-3">
                 <h3 className="text-2xl font-serif text-[#4A3339]">Pilih Item Sewa</h3>
@@ -385,7 +407,7 @@ export default function Dashboard() {
                 </p>
               </div>
 
-              {/* 1. PILIH KEBAYA */}
+              {/* 1. KEBAYA */}
               <div className="p-4 sm:p-5 bg-[#FFFBF9] border border-[#F2DFE3] rounded-2xl space-y-3.5">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-widest text-[#8C4A58] flex items-center gap-1.5">
@@ -454,8 +476,6 @@ export default function Dashboard() {
 
               {/* 2. ADD-ON SKIRT & 3. ADD-ON HEELS */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* Add-On Skirt */}
                 <div className="p-4 bg-[#FFFBF9] border border-[#F2DFE3] rounded-2xl space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-widest text-[#8C4A58] flex items-center gap-1.5">
@@ -497,7 +517,6 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                {/* Add-On Heels */}
                 <div className="p-4 bg-[#FFFBF9] border border-[#F2DFE3] rounded-2xl space-y-3">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-widest text-[#8C4A58] flex items-center gap-1.5">
@@ -538,10 +557,71 @@ export default function Dashboard() {
                     </div>
                   )}
                 </div>
-
               </div>
 
-              {/* TOMBOL SIMPAN */}
+              {/* 4. ADD-ON KAMISOL */}
+              <div className="p-4 bg-[#FFFBF9] border border-[#F2DFE3] rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-[#8C4A58] flex items-center gap-1.5">
+                    <Shirt size={14} className="text-[#C87584]" /> Add-On Kamisol (Rp 15.000)
+                  </h4>
+                  {kamisolCode && form.eventDate && (
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${kamisolRemaining > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                      {kamisolRemaining > 0 ? 'Tersedia' : 'PENUH'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3 items-center">
+                  <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#F0DADF] bg-white p-1 flex items-center justify-center shrink-0">
+                    <SafeImage src="/kamisol.webp" alt="Kamisol" className="w-full h-full object-contain" />
+                  </div>
+
+                  <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <select
+                      value={form.kamisolColor}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          kamisolColor: e.target.value,
+                          kamisolSize: e.target.value ? form.kamisolSize || 'M' : ''
+                        })
+                      }
+                      className="w-full p-2.5 border border-[#F0DADF] rounded-xl bg-white outline-none focus:border-[#C87584] font-medium text-[#4A3339] text-xs sm:text-sm"
+                    >
+                      <option value="">-- Tanpa Kamisol --</option>
+                      {kamisolColors.map((c) => {
+                        const checkCode = form.kamisolSize ? getKamisolCode(c, form.kamisolSize) : '';
+                        const rem = checkCode && form.eventDate ? getRemainingStockFor3Days(checkCode, form.eventDate, apiData) : 1;
+                        return (
+                          <option key={c} value={c}>
+                            {c}{form.eventDate && checkCode && rem <= 0 ? ' [PENUH]' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+
+                    <select
+                      value={form.kamisolSize}
+                      onChange={(e) => setForm({ ...form, kamisolSize: e.target.value })}
+                      disabled={!form.kamisolColor}
+                      className="w-full p-2.5 border border-[#F0DADF] rounded-xl bg-white outline-none focus:border-[#C87584] font-medium text-[#4A3339] text-xs sm:text-sm disabled:opacity-50"
+                    >
+                      <option value="">-- Pilih Size --</option>
+                      {kamisolSizes.map((s) => {
+                        const checkCode = form.kamisolColor ? getKamisolCode(form.kamisolColor, s) : '';
+                        const rem = checkCode && form.eventDate ? getRemainingStockFor3Days(checkCode, form.eventDate, apiData) : 1;
+                        return (
+                          <option key={s} value={s}>
+                            Size {s}{form.eventDate && checkCode && rem <= 0 ? ' [PENUH]' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
               <button
                 onClick={handleSimpan}
                 disabled={isLoading || hasConflict}
@@ -554,16 +634,14 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* =========================================
-            HALAMAN 2: DATA BOOKING & HISTORY (1 KARTU PER BOOKING)
-        ============================================= */}
+        {/* HALAMAN 2: DATA BOOKING & HISTORY */}
         {activePage === 'bookings' && (
           <div className="min-h-[450px]">
             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-6 border-b border-[#F7EAED] pb-5 gap-4">
               <div>
                 <h3 className="text-2xl md:text-3xl font-serif text-[#4A3339]">Data Booking &amp; History</h3>
                 <p className="text-[#8A6D74] text-xs sm:text-sm mt-1">
-                  Setiap transaksi (termasuk add-on Skirt &amp; Heels) ditampilkan sebagai 1 data booking terpadu.
+                  Setiap transaksi (termasuk add-on Skirt, Heels &amp; Kamisol) ditampilkan sebagai 1 data booking terpadu.
                 </p>
               </div>
 
@@ -588,6 +666,7 @@ export default function Dashboard() {
                   <option value="kebaya">Memakai Kebaya</option>
                   <option value="skirt">Dengan Add-On Skirt</option>
                   <option value="heels">Dengan Add-On Heels</option>
+                  <option value="kamisol">Dengan Add-On Kamisol</option>
                 </select>
 
                 <button
@@ -623,7 +702,6 @@ export default function Dashboard() {
                         viewHistory ? 'bg-[#FAF6F7] border-[#EFE3E6] opacity-80' : 'bg-white border-[#F2DFE3] shadow-sm hover:border-[#DCA3AF]'
                       }`}
                     >
-                      {/* Tanggal */}
                       <div className="w-full lg:w-44 shrink-0 border-b lg:border-b-0 lg:border-r border-[#F7EAED] pb-2.5 lg:pb-0 lg:pr-4 flex lg:flex-col justify-between">
                         <span className="text-[10px] uppercase font-bold tracking-wider text-[#A88C93]">Mulai Sewa</span>
                         <p className="text-sm sm:text-base font-bold text-[#4A3339] flex items-center gap-1.5 mt-0.5">
@@ -632,7 +710,6 @@ export default function Dashboard() {
                         </p>
                       </div>
 
-                      {/* Klien & Daftar Item dalam 1 Booking */}
                       <div className="flex-1 space-y-1.5 w-full">
                         <span className="font-bold text-[#4A3339] text-base flex items-center gap-1.5">
                           <User size={16} className="text-[#C87584] shrink-0" /> {item.name}
@@ -658,10 +735,15 @@ export default function Dashboard() {
                               Heels: {item.heelsCode}
                             </span>
                           )}
+                          {item.kamisolCode && (
+                            <span className="inline-flex items-center gap-1 bg-[#FAF4F6] text-[#6E4752] text-xs font-semibold px-2.5 py-1 rounded-lg border border-[#EAD6DC]">
+                              <Shirt size={11} className="text-[#C87584]" />
+                              Kamisol: {formatKamisolLabel(item.kamisolCode)}
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      {/* Blokir & Alamat */}
                       <div className="w-full lg:w-1/3 bg-[#FFFBF9] p-3.5 rounded-xl border border-[#F2DFE3] space-y-1.5">
                         <span className="inline-block text-[11px] font-bold text-[#C87584] bg-[#FDF2F4] px-2.5 py-0.5 rounded-full border border-[#F2D5DC]">
                           Blokir 3 Hari: {item.blocks}

@@ -1,5 +1,5 @@
 // src/data/products.js
-export const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwZl0CE6j_DNu-as-ZkVRa7vrLifwiCDinEiNaU-UHjRw78tRXl1ZkeZpxlWLbGnwwXbA/exec";
+export const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw5-KYXfQhSPCbQQjpOyh9iCHKAArvaNFw3DWNFSpENne3_79NTL_eQW29fOoxP7YT43A/exec";
 
 export const BUSINESS_INFO = {
   name: "Queeneats.id",
@@ -8,8 +8,43 @@ export const BUSINESS_INFO = {
   phoneDisplay: "0895-4026-26611",
   waNumber: "62895402626611",
   instagram: "queeneats.id",
-  adminPin: "adminQE" // Ganti PIN sesuai kebutuhan
+  adminPin: "adminQE"
 };
+
+export const kamisolColors = [
+  "Tosca",
+  "Navy",
+  "Black",
+  "Maroon",
+  "Dusty Pink",
+  "Champagne",
+  "Lilac",
+  "Sage Green",
+  "Silver",
+  "Baby Blue",
+  "Peach",
+  "Emerald"
+];
+
+export const kamisolSizes = ["S", "M", "L", "XL"];
+
+export function getKamisolCode(color, size) {
+  if (!color || !size) return "";
+  return `KM-${color.toUpperCase().replace(/\s+/g, "_")}-${size.toUpperCase()}`;
+}
+
+export function formatKamisolLabel(code) {
+  if (!code || !code.startsWith("KM-")) return code;
+  const parts = code.replace(/^KM-/, "").split("-");
+  if (parts.length < 2) return code;
+  const size = parts.pop();
+  const color = parts
+    .join(" ")
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return `${color} (Size ${size})`;
+}
 
 const formatTitle = (str) =>
   str
@@ -17,7 +52,6 @@ const formatTitle = (str) =>
     .trim()
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
-// Otomatis mendeteksi stok dari nama folder: "(ada 4)", "( ada 2)", "(tersedia 5pcs)", "(tersedia 2 pcs)"
 const extractStock = (folderName) => {
   const match = folderName.match(/(?:ada|tersedia)\s*(\d+)/i);
   return match ? parseInt(match[1], 10) : 1;
@@ -140,7 +174,7 @@ const kebayaFolders = [
     stock: extractStock(f)
   })),
 
-  // === PREMIUM (Under 200K - 200K) ===
+  // === PREMIUM ===
   ...["blossom emerald", "blossom red", "navy blush", "pink with payet fushia"].map((f, i) => ({
     code: `PR160-${String(i + 1).padStart(2, "0")}`,
     folder: `/premium/160k fullset/${f}`,
@@ -207,7 +241,8 @@ const kebayaFolders = [
     "aruna midnight",
     "cerise fushia",
     "aruna burgundy",
-    "alura burgundy premi"
+    "alura burgundy premi",
+    "Blush Powder"
   ].map((f, i) => ({
     code: `PR190-${String(i + 1).padStart(2, "0")}`,
     folder: `/premium/190k fullset/${f}`,
@@ -221,24 +256,30 @@ const kebayaFolders = [
   ...[
     "pink bloom",
     "aruna emerald",
-    "long ivory"
-  ].map((f, i) => ({
-    code: `PR200-${String(i + 1).padStart(2, "0")}`,
-    folder: `/premium/200k fullset/${f}`,
-    name: formatTitle(f),
-    category: "Premium",
-    subCategory: "200K Fullset",
-    price: "Rp 200.000",
-    priceNum: 200000,
-    stock: extractStock(f)
-  }))
+    "long ivory",
+    "Pink Amora",
+    "Dark Maroon"
+  ].map((f, i) => {
+    const isDarkMaroon = f.toLowerCase() === "dark maroon";
+    return {
+      code: `PR200-${String(i + 1).padStart(2, "0")}`,
+      folder: `/premium/200k fullset/${f}`,
+      name: formatTitle(f),
+      category: "Premium",
+      subCategory: isDarkMaroon ? "250K Fullset" : "200K Fullset",
+      price: isDarkMaroon ? "Rp 250.000" : "Rp 200.000",
+      priceNum: isDarkMaroon ? 250000 : 200000,
+      stock: extractStock(f)
+    };
+  })
 ];
 
 // === ADD-ON SKIRT (All 30K) ===
 const skirtFiles = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
 
-// === ADD-ON HEELS (Harga tertera langsung di foto masing-masing) ===
-const heelsFiles = ["1", "2", "3", "4", "5", "6", "7"];
+// === ADD-ON HEELS (All 35K, tanpa nama, hanya kode) ===
+// === ADD-ON HEELS (All 35K, tanpa nama, hanya kode) ===
+const heelsFiles = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
 
 export const productData = {};
 
@@ -289,15 +330,36 @@ heelsFiles.forEach((num) => {
   };
 });
 
+// === ADD-ON KAMISOL (1 Foto, 12 Warna, Size S-XL, Rp 15.000) ===
+productData["KM-001"] = {
+  code: "KM-001",
+  name: "Kamisol (12 Warna • S–XL)",
+  category: "Kamisol (Add-On)",
+  subCategory: "All 15K",
+  itemType: "kamisol",
+  price: "Rp 15.000",
+  priceNum: 15000,
+  stock: 1,
+  image: "/kamisol.webp",
+  pricelistImage: null
+};
+
 export const kebayaCategories = ["New", "Standart", "Ultimate", "Premium"];
-export const allCategories = ["New", "Standart", "Ultimate", "Premium", "Skirt (Add-On)", "Heels (Add-On)"];
+export const allCategories = [
+  "New",
+  "Standart",
+  "Ultimate",
+  "Premium",
+  "Skirt (Add-On)",
+  "Heels (Add-On)",
+  "Kamisol (Add-On)"
+];
 
-// Helper cek ketersediaan 3 hari dengan dukungan multi-stok
+// Helper cek ketersediaan 3 hari (mendukung multi-stok & kode varian kamisol)
 export function isProductAvailableFor3Days(code, startDate, apiData) {
+  if (!code || !startDate) return true;
   const product = productData[code];
-  if (!product || !startDate) return true;
-
-  const stock = product.stock || 1;
+  const stock = product?.stock || 1;
   const blockedList = apiData?.[code]?.blockedDates || [];
 
   const pad = (n) => String(n).padStart(2, "0");
@@ -313,8 +375,9 @@ export function isProductAvailableFor3Days(code, startDate, apiData) {
   return true;
 }
 
-// Helper daftar tanggal yang benar-benar penuh (habis stok) untuk DatePicker
+// Helper daftar tanggal penuh untuk DatePicker
 export function getFullyBookedDates(code, apiData) {
+  if (!code) return [];
   const product = productData[code];
   const stock = product?.stock || 1;
   const blockedList = apiData?.[code]?.blockedDates || [];
@@ -325,12 +388,11 @@ export function getFullyBookedDates(code, apiData) {
   return Object.keys(counts).filter((d) => counts[d] >= stock);
 }
 
-// Helper menghitung sisa stok terendah dalam rentang 3 hari yang dipilih
+// Helper sisa stok terendah dalam rentang 3 hari
 export function getRemainingStockFor3Days(code, startDate, apiData) {
+  if (!code || !startDate) return productData[code]?.stock || 1;
   const product = productData[code];
-  if (!product || !startDate) return product?.stock || 1;
-
-  const stock = product.stock || 1;
+  const stock = product?.stock || 1;
   const blockedList = apiData?.[code]?.blockedDates || [];
 
   const pad = (n) => String(n).padStart(2, "0");
