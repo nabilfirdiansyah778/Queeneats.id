@@ -258,17 +258,33 @@ const kebayaFolders = [
     "aruna emerald",
     "long ivory",
     "Pink Amora",
-    "Dark Maroon"
+    "Dark Maroon",
+    "peach luxe",
+    "alea navy"
   ].map((f, i) => {
-    const isDarkMaroon = f.toLowerCase() === "dark maroon";
+    const lower = f.toLowerCase();
+    let price = "Rp 200.000";
+    let priceNum = 200000;
+    let subCategory = "200K Fullset";
+
+    if (lower === "dark maroon" || lower === "peach luxe") {
+      price = "Rp 250.000";
+      priceNum = 250000;
+      subCategory = "250K Fullset";
+    } else if (lower === "alea navy") {
+      price = "Rp 230.000";
+      priceNum = 230000;
+      subCategory = "230K Fullset";
+    }
+
     return {
       code: `PR200-${String(i + 1).padStart(2, "0")}`,
       folder: `/premium/200k fullset/${f}`,
       name: formatTitle(f),
       category: "Premium",
-      subCategory: isDarkMaroon ? "250K Fullset" : "200K Fullset",
-      price: isDarkMaroon ? "Rp 250.000" : "Rp 200.000",
-      priceNum: isDarkMaroon ? 250000 : 200000,
+      subCategory,
+      price,
+      priceNum,
       stock: extractStock(f)
     };
   })
@@ -277,7 +293,6 @@ const kebayaFolders = [
 // === ADD-ON SKIRT (All 30K) ===
 const skirtFiles = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
 
-// === ADD-ON HEELS (All 35K, tanpa nama, hanya kode) ===
 // === ADD-ON HEELS (All 35K, tanpa nama, hanya kode) ===
 const heelsFiles = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"];
 
