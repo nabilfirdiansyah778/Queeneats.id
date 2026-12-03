@@ -430,9 +430,9 @@ export default function DetailProduk() {
               {/* Info Masa Sewa */}
               <div className="bg-[#FFFBF9] border border-[#F2DFE3] rounded-2xl p-4 mb-6 text-xs sm:text-sm text-[#6E535A] space-y-1">
                 <p className="font-bold text-[#4A3339]">Ketentuan Masa Sewa (Pure 3 Hari):</p>
-                <p>
-                  <strong>Hari 1 (H-1):</strong> Pengambilan • <strong>Hari 2 (H):</strong> Hari acara • <strong>Hari 3 (H+1):</strong> Pengembalian maks 12.30 WIB.
-                </p>
+               <p>
+  <strong>Hari 1 (H-1):</strong> Pengambilan • <strong>Hari 2 (H):</strong> Hari acara • <strong>Hari 3 (H+1):</strong> Pengembalian maks 10.30 WIB.
+</p>
               </div>
 
               {/* Kalender */}

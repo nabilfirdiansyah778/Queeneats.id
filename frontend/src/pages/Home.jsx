@@ -226,8 +226,7 @@ export default function Home() {
               {[
                 { step: "Hari 1 (H-1)", title: "Pengambilan", desc: "Ambil kebaya & fitting resize (±15–30 menit jika perlu)." },
                 { step: "Hari 2 (H)", title: "Hari Acara", desc: "Tampil percaya diri & memukau di momen spesialmu." },
-                { step: "Hari 3 (H+1)", title: "Pengembalian", desc: "Kembalikan maksimal pukul 12.00 – 12.30 siang." }
-              ].map((s) => (
+                { step: "Hari 3 (H+1)", title: "Pengembalian", desc: "Kembalikan maksimal pukul 10.30 WIB." }    ].map((s) => (
                 <div key={s.step} className="bg-white/90 border border-[#F0D6DC] p-5 rounded-3xl shadow-sm">
                   <span className="inline-block text-[11px] font-bold text-[#B56576] bg-[#FDF2F4] border border-[#F3DCE1] px-3 py-1 rounded-full mb-3">
                     {s.step}

@@ -143,11 +143,11 @@ export default function SyaratKetentuan() {
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 size={16} className="text-[#D48A97] shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0 leading-relaxed">
-                  <strong className="text-[#4A3339]">H+1:</strong> Pengembalian kebaya maksimal pukul 12.00 – 12.30 siang.
-                </div>
-              </li>
+  <CheckCircle2 size={16} className="text-[#D48A97] shrink-0 mt-0.5" />
+  <div className="flex-1 min-w-0 leading-relaxed">
+    <strong className="text-[#4A3339]">H+1:</strong> Pengembalian kebaya maksimal pukul 10.30 WIB.
+  </div>
+</li>
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 size={16} className="text-[#D48A97] shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0 leading-relaxed">
@@ -199,11 +199,11 @@ export default function SyaratKetentuan() {
             </h2>
             <ul className="space-y-3 text-xs sm:text-sm text-[#6E535A]">
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 size={16} className="text-[#D48A97] shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0 leading-relaxed">
-                  Kebaya wajib dikembalikan <strong className="text-[#4A3339]">H+1 maksimal pukul 12.30 siang</strong>.
-                </div>
-              </li>
+  <CheckCircle2 size={16} className="text-[#D48A97] shrink-0 mt-0.5" />
+  <div className="flex-1 min-w-0 leading-relaxed">
+    Kebaya wajib dikembalikan <strong className="text-[#4A3339]">H+1 maksimal pukul 10.30 WIB</strong>.
+  </div>
+</li>
               <li className="flex items-start gap-2.5">
                 <AlertTriangle size={16} className="text-amber-500 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0 leading-relaxed">
